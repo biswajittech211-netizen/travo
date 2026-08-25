@@ -1,0 +1,47 @@
+[
+  {
+    "operator": "Shyamoli Paribahan Pvt Ltd",
+    "type": "Volvo 9600 Multi-Axle A/C Sleeper (2+1)",
+    "departureTime": "14:00",
+    "arrivalTime": "16:30",
+    "duration": "26h 30m",
+    "price": 2767,
+    "rating": 3.9
+  },
+  {
+    "operator": "Greenline",
+    "type": "Volvo 9600 SLX Multi-Axle AC Sleeper (2+1)",
+    "departureTime": "15:15",
+    "arrivalTime": "15:25",
+    "duration": "24h 10m",
+    "price": 2600,
+    "rating": 4.3
+  },
+  {
+    "operator": "Gopinath Travels",
+    "type": "A/C Seater / Sleeper (2+1)",
+    "departureTime": "17:30",
+    "arrivalTime": "18:40",
+    "duration": "25h 10m",
+    "price": 2500,
+    "rating": 2.9
+  },
+  {
+    "operator": "Excel Cabs",
+    "type": "Bharat Benz A/C Seater /Sleeper (2+1)",
+    "departureTime": "15:00",
+    "arrivalTime": "22:30",
+    "duration": "31h 30m",
+    "price": 6000,
+    "rating": 3.8
+  },
+  {
+    "operator": "JOSHNA TRAVELS AND CARGO",
+    "type": "A/C Sleeper (2+1)",
+    "departureTime": "20:30",
+    "arrivalTime": "21:51",
+    "duration": "25h 21m",
+    "price": 8999,
+    "rating": 1.7
+  }
+]
