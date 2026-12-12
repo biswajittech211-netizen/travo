@@ -1,5 +1,5 @@
-import React, { useState, useContext } from 'react';
-import { AuthContext } from '../App';
+import React, { useState, useContext, useEffect } from 'react';
+import { AuthContext } from '../context/AuthContext';
 import axios from 'axios';
 import { X, Mail, Lock, User, AlertCircle } from 'lucide-react';
 
@@ -12,8 +12,6 @@ const AuthModal = () => {
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
 
-  if (!isAuthModalOpen) return null;
-
   const handleClose = () => {
     setIsAuthModalOpen(false);
     setError('');
@@ -21,6 +19,19 @@ const AuthModal = () => {
     setEmail('');
     setPassword('');
   };
+
+  useEffect(() => {
+    if (!isAuthModalOpen) return;
+    const onKeyDown = (e) => {
+      if (e.key === 'Escape') {
+        setIsAuthModalOpen(false);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [isAuthModalOpen, setIsAuthModalOpen]);
+
+  if (!isAuthModalOpen) return null;
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -51,37 +62,44 @@ const AuthModal = () => {
   };
 
   return (
-    <div style={{
-      position: 'fixed',
-      top: 0,
-      left: 0,
-      right: 0,
-      bottom: 0,
-      backgroundColor: 'rgba(5, 8, 15, 0.85)',
-      backdropFilter: 'blur(8px)',
-      display: 'flex',
-      justifyContent: 'center',
-      alignItems: 'center',
-      zIndex: 9999,
-      padding: '1rem'
-    }}>
-      <div className="glass animate-fade-in-up" style={{
-        width: '100%',
-        maxWidth: '450px',
-        borderRadius: 'var(--radius-lg)',
-        border: '1px solid var(--border-glass)',
-        overflow: 'hidden',
-        boxShadow: '0 25px 50px -12px rgba(0, 0, 0, 0.5)',
-        position: 'relative'
-      }}>
-        {/* Close Button */}
-        <button 
+    <div
+      onClick={handleClose}
+      role="dialog"
+      aria-modal="true"
+      style={{
+        position: 'fixed',
+        inset: 0,
+        backgroundColor: 'rgba(5, 8, 15, 0.85)',
+        backdropFilter: 'blur(8px)',
+        display: 'flex',
+        justifyContent: 'center',
+        alignItems: 'center',
+        zIndex: 9999,
+        padding: '1rem'
+      }}
+    >
+      <div
+        onClick={(e) => e.stopPropagation()}
+        className="glass animate-fade-in-up"
+        style={{
+          width: '100%',
+          maxWidth: '440px',
+          borderRadius: 'var(--radius-lg)',
+          border: '1px solid var(--border-glass-strong)',
+          overflow: 'hidden',
+          boxShadow: '0 25px 50px -12px rgba(0, 0, 0, 0.65)',
+          position: 'relative',
+          background: 'rgba(15, 23, 42, 0.94)'
+        }}
+      >
+        <button
           onClick={handleClose}
+          aria-label="Close authentication modal"
           style={{
             position: 'absolute',
-            top: '1.2rem',
-            right: '1.2rem',
-            background: 'rgba(255,255,255,0.05)',
+            top: '1rem',
+            right: '1rem',
+            background: 'rgba(255,255,255,0.06)',
             border: 'none',
             color: 'var(--text-secondary)',
             width: '32px',
@@ -91,50 +109,45 @@ const AuthModal = () => {
             justifyContent: 'center',
             alignItems: 'center',
             cursor: 'pointer',
-            transition: 'var(--transition-fast)'
-          }}
-          onMouseEnter={(e) => {
-            e.currentTarget.style.color = 'var(--text-primary)';
-            e.currentTarget.style.background = 'rgba(255,255,255,0.1)';
-          }}
-          onMouseLeave={(e) => {
-            e.currentTarget.style.color = 'var(--text-secondary)';
-            e.currentTarget.style.background = 'rgba(255,255,255,0.05)';
+            transition: 'var(--transition-fast)',
+            zIndex: 2
           }}
         >
-          <X size={18} />
+          <X size={17} />
         </button>
 
-        {/* Form header tabs */}
+        {/* Tabs */}
         <div style={{ display: 'flex', borderBottom: '1px solid var(--border-glass)' }}>
-          <button 
+          <button
+            type="button"
             onClick={() => toggleTab('login')}
             style={{
               flex: 1,
-              padding: '1.5rem',
-              background: authModalTab === 'login' ? 'rgba(59, 130, 246, 0.05)' : 'transparent',
+              padding: '1.25rem',
+              background: authModalTab === 'login' ? 'rgba(59, 130, 246, 0.08)' : 'transparent',
               border: 'none',
-              borderBottom: authModalTab === 'login' ? '2px solid var(--primary)' : 'none',
+              borderBottom: authModalTab === 'login' ? '2px solid var(--primary)' : '2px solid transparent',
               color: authModalTab === 'login' ? 'var(--text-primary)' : 'var(--text-secondary)',
               fontWeight: 600,
-              fontSize: '1.05rem',
+              fontSize: '1rem',
               cursor: 'pointer',
               transition: 'var(--transition-fast)'
             }}
           >
             Sign In
           </button>
-          <button 
+          <button
+            type="button"
             onClick={() => toggleTab('register')}
             style={{
               flex: 1,
-              padding: '1.5rem',
-              background: authModalTab === 'register' ? 'rgba(59, 130, 246, 0.05)' : 'transparent',
+              padding: '1.25rem',
+              background: authModalTab === 'register' ? 'rgba(59, 130, 246, 0.08)' : 'transparent',
               border: 'none',
-              borderBottom: authModalTab === 'register' ? '2px solid var(--primary)' : 'none',
+              borderBottom: authModalTab === 'register' ? '2px solid var(--primary)' : '2px solid transparent',
               color: authModalTab === 'register' ? 'var(--text-primary)' : 'var(--text-secondary)',
               fontWeight: 600,
-              fontSize: '1.05rem',
+              fontSize: '1rem',
               cursor: 'pointer',
               transition: 'var(--transition-fast)'
             }}
@@ -143,95 +156,93 @@ const AuthModal = () => {
           </button>
         </div>
 
-        {/* Form Content */}
-        <form onSubmit={handleSubmit} style={{ padding: '2rem 2.2rem 2.2rem 2.2rem', display: 'flex', flexDirection: 'column', gap: '1.25rem' }}>
-          
-          <h3 style={{ fontSize: '1.4rem', fontWeight: 700, fontFamily: 'var(--font-heading)', color: 'var(--text-primary)' }}>
-            {authModalTab === 'login' ? 'Welcome back to Travo' : 'Join Travo Travel'}
-          </h3>
-          <p style={{ color: 'var(--text-secondary)', fontSize: '0.85rem', marginTop: '-0.8rem' }}>
-            {authModalTab === 'login' ? 'Unlock saved searches and travel favorites.' : 'Compare across methods and save options.'}
-          </p>
+        <form onSubmit={handleSubmit} style={{ padding: '1.85rem', display: 'flex', flexDirection: 'column', gap: '1.15rem' }}>
+          <div>
+            <h3 style={{ fontSize: '1.35rem', fontWeight: 700, fontFamily: 'var(--font-heading)', color: 'var(--text-primary)' }}>
+              {authModalTab === 'login' ? 'Welcome back to Travo' : 'Create your Travo account'}
+            </h3>
+            <p style={{ color: 'var(--text-secondary)', fontSize: '0.84rem', marginTop: '0.25rem' }}>
+              {authModalTab === 'login' ? 'Access saved searches and bookmarked routes.' : 'Save searches and bookmark fares across devices.'}
+            </p>
+          </div>
 
-          {/* Error Message */}
           {error && (
-            <div style={{
-              background: 'rgba(244, 63, 94, 0.1)',
-              border: '1px solid rgba(244, 63, 94, 0.2)',
-              borderRadius: 'var(--radius-sm)',
-              padding: '0.75rem 1rem',
-              display: 'flex',
-              alignItems: 'center',
-              gap: '0.5rem',
-              color: 'var(--accent-rose)',
-              fontSize: '0.85rem'
-            }}>
-              <AlertCircle size={16} />
+            <div
+              role="alert"
+              style={{
+                background: 'rgba(244, 63, 94, 0.12)',
+                border: '1px solid rgba(244, 63, 94, 0.25)',
+                borderRadius: 'var(--radius-sm)',
+                padding: '0.75rem 1rem',
+                display: 'flex',
+                alignItems: 'center',
+                gap: '0.5rem',
+                color: '#fda4af',
+                fontSize: '0.85rem'
+              }}
+            >
+              <AlertCircle size={16} color="var(--accent-rose)" />
               <span>{error}</span>
             </div>
           )}
 
-          {/* Name Field (Register only) */}
           {authModalTab === 'register' && (
             <div className="form-input-container">
               <label style={{ fontSize: '0.8rem', fontWeight: 600, color: 'var(--text-secondary)' }}>Full Name</label>
               <div style={{ position: 'relative' }}>
-                <User size={16} color="var(--text-muted)" style={{ position: 'absolute', left: '1rem', top: '50%', transform: 'translateY(-50%)' }} />
-                <input 
-                  type="text" 
-                  className="form-input" 
-                  placeholder="Enter name"
+                <User size={16} color="var(--text-muted)" style={{ position: 'absolute', left: '0.9rem', top: '50%', transform: 'translateY(-50%)' }} />
+                <input
+                  type="text"
+                  className="form-input"
+                  placeholder="Enter your name"
                   value={name}
                   onChange={(e) => setName(e.target.value)}
                   required
-                  style={{ paddingLeft: '2.5rem' }}
+                  style={{ paddingLeft: '2.45rem' }}
                 />
               </div>
             </div>
           )}
 
-          {/* Email Field */}
           <div className="form-input-container">
             <label style={{ fontSize: '0.8rem', fontWeight: 600, color: 'var(--text-secondary)' }}>Email Address</label>
             <div style={{ position: 'relative' }}>
-              <Mail size={16} color="var(--text-muted)" style={{ position: 'absolute', left: '1rem', top: '50%', transform: 'translateY(-50%)' }} />
-              <input 
-                type="email" 
-                className="form-input" 
+              <Mail size={16} color="var(--text-muted)" style={{ position: 'absolute', left: '0.9rem', top: '50%', transform: 'translateY(-50%)' }} />
+              <input
+                type="email"
+                className="form-input"
                 placeholder="you@example.com"
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
                 required
-                style={{ paddingLeft: '2.5rem' }}
+                style={{ paddingLeft: '2.45rem' }}
               />
             </div>
           </div>
 
-          {/* Password Field */}
           <div className="form-input-container">
             <label style={{ fontSize: '0.8rem', fontWeight: 600, color: 'var(--text-secondary)' }}>Password</label>
             <div style={{ position: 'relative' }}>
-              <Lock size={16} color="var(--text-muted)" style={{ position: 'absolute', left: '1rem', top: '50%', transform: 'translateY(-50%)' }} />
-              <input 
-                type="password" 
-                className="form-input" 
+              <Lock size={16} color="var(--text-muted)" style={{ position: 'absolute', left: '0.9rem', top: '50%', transform: 'translateY(-50%)' }} />
+              <input
+                type="password"
+                className="form-input"
                 placeholder="••••••••"
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 required
-                style={{ paddingLeft: '2.5rem' }}
+                style={{ paddingLeft: '2.45rem' }}
               />
             </div>
           </div>
 
-          {/* Submit Button */}
-          <button 
-            type="submit" 
-            className="btn-premium" 
+          <button
+            type="submit"
+            className="btn-premium"
             disabled={loading}
-            style={{ width: '100%', justifyContent: 'center', padding: '0.9rem', fontSize: '1rem', marginTop: '0.5rem' }}
+            style={{ width: '100%', padding: '0.85rem', fontSize: '0.95rem', marginTop: '0.3rem' }}
           >
-            {loading ? 'Processing...' : authModalTab === 'login' ? 'Sign In' : 'Create Account'}
+            {loading ? 'Please wait...' : authModalTab === 'login' ? 'Sign In' : 'Create Account'}
           </button>
         </form>
       </div>

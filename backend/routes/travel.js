@@ -4,6 +4,32 @@ const TravelOption = require('../models/TravelOption');
 const Provider = require('../models/Provider');
 const Destination = require('../models/Destination');
 
+// Helper to escape user-provided strings before building RegExp
+const escapeRegExp = (str) => str.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+
+const REDBUS_SLUGS = {
+  bengaluru: 'bangalore'
+};
+
+const formatRedbusDate = (dateStr) => {
+  if (!dateStr) return '';
+  const parts = String(dateStr).split('-');
+  if (parts.length !== 3) return dateStr;
+  const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+  const monthIdx = Number(parts[1]) - 1;
+  if (monthIdx < 0 || monthIdx > 11) return dateStr;
+  return `${parts[2].padStart(2, '0')}-${months[monthIdx]}-${parts[0]}`;
+};
+
+const buildRedbusUrl = (source, destination, date) => {
+  const toSlug = (city) => {
+    const clean = city.trim().toLowerCase();
+    return REDBUS_SLUGS[clean] || clean.replace(/\s+/g, '-');
+  };
+  const formattedDate = formatRedbusDate(date);
+  return `https://www.redbus.in/bus-tickets/${toSlug(source)}-to-${toSlug(destination)}?fromCityName=${encodeURIComponent(source.trim())}&toCityName=${encodeURIComponent(destination.trim())}&onwardDate=${encodeURIComponent(formattedDate)}`;
+};
+
 // Helper to convert duration string (e.g. "7h 30m") to minutes for sorting
 const parseDurationToMinutes = (durationStr, mode) => {
   if (!durationStr) return 999999;
@@ -13,8 +39,8 @@ const parseDurationToMinutes = (durationStr, mode) => {
   const hourMatch = durationStr.match(/(\d+)\s*h/);
   const minMatch = durationStr.match(/(\d+)\s*m/);
   
-  if (hourMatch) minutes += parseInt(hourMatch[1]) * 60;
-  if (minMatch) minutes += parseInt(minMatch[1]);
+  if (hourMatch) minutes += parseInt(hourMatch[1], 10) * 60;
+  if (minMatch) minutes += parseInt(minMatch[1], 10);
   return minutes;
 };
 
@@ -28,7 +54,6 @@ router.get('/search', async (req, res) => {
       source,
       destination,
       date,
-      passengers = 1,
       minPrice,
       maxPrice,
       rating,
@@ -53,145 +78,163 @@ router.get('/search', async (req, res) => {
       return res.status(400).json({ message: 'Source and Destination cannot be the same.' });
     }
 
+    const srcClean = source.trim();
+    const destClean = destination.trim();
+
     // Build DB Query
-    let query = {
+    const query = {
       mode,
-      source: { $regex: new RegExp(`^${source.trim()}$`, 'i') },
-      destination: { $regex: new RegExp(`^${destination.trim()}$`, 'i') }
+      source: { $regex: new RegExp(`^${escapeRegExp(srcClean)}$`, 'i') },
+      destination: { $regex: new RegExp(`^${escapeRegExp(destClean)}$`, 'i') }
     };
 
-    // Live real-time price fetching from Redbus for Bhubaneswar -> Bengaluru Bus
-    if (mode === 'bus' && source.trim().toLowerCase() === 'bhubaneswar' && destination.trim().toLowerCase() === 'bengaluru') {
+    const isLiveRedbus =
+      mode === 'bus' &&
+      srcClean.toLowerCase() === 'bhubaneswar' &&
+      destClean.toLowerCase() === 'bengaluru';
+
+    // Sync live Redbus data for Bhubaneswar -> Bengaluru Bus while preserving existing _ids
+    if (isLiveRedbus) {
       try {
         const fs = require('fs');
         const path = require('path');
         const liveDataPath = path.join(__dirname, '../redbus_live_data.json');
         if (fs.existsSync(liveDataPath)) {
           const liveData = JSON.parse(fs.readFileSync(liveDataPath, 'utf8'));
-          
-          // Clear existing bus options for this route in MongoDB
-          await TravelOption.deleteMany({
-            mode: 'bus',
-            source: { $regex: new RegExp(`^bhubaneswar$`, 'i') },
-            destination: { $regex: new RegExp(`^bengaluru$`, 'i') }
-          });
-          
-          // Map scraped data to database schema format
-          const newOptions = liveData.map(item => ({
-            mode: 'bus',
-            provider: item.operator,
-            source: 'Bhubaneswar',
-            destination: 'Bengaluru',
-            departureTime: item.departureTime,
-            arrivalTime: item.arrivalTime,
-            duration: item.duration,
-            price: item.price,
-            rating: item.rating,
-            bookingUrl: `https://www.redbus.in/bus-tickets/bhubaneswar-to-bangalore?fromCityName=Bhubaneswar&toCityName=Bengaluru&onwardDate=${date}`,
-            available: true,
-            seatsAvailable: Math.floor(Math.random() * 15) + 5,
-            details: {
-              ac: item.type.toLowerCase().includes('a/c') || item.type.toLowerCase().includes('ac'),
-              sleeper: item.type.toLowerCase().includes('sleeper'),
-              busType: item.type
-            }
-          }));
-          
-          await TravelOption.insertMany(newOptions);
-          console.log('Successfully updated database with live Redbus data!');
+          const bookingUrl = buildRedbusUrl('Bhubaneswar', 'Bengaluru', date);
+
+          await Promise.all(
+            liveData.map((item, idx) =>
+              TravelOption.findOneAndUpdate(
+                {
+                  mode: 'bus',
+                  provider: item.operator,
+                  source: 'Bhubaneswar',
+                  destination: 'Bengaluru',
+                  departureTime: item.departureTime
+                },
+                {
+                  $set: {
+                    arrivalTime: item.arrivalTime,
+                    duration: item.duration,
+                    price: item.price,
+                    rating: item.rating,
+                    bookingUrl,
+                    available: true,
+                    details: {
+                      ac: item.type.toLowerCase().includes('a/c') || item.type.toLowerCase().includes('ac'),
+                      sleeper: item.type.toLowerCase().includes('sleeper'),
+                      busType: item.type
+                    }
+                  },
+                  $setOnInsert: {
+                    seatsAvailable: 6 + ((idx * 3) % 12)
+                  }
+                },
+                { upsert: true, new: true }
+              )
+            )
+          );
         }
       } catch (err) {
         console.error('Error updating database with live Redbus prices:', err);
       }
     }
 
-    let options = await TravelOption.find(query);
+    const rawOptions = await TravelOption.find(query);
+    const variationPercent = Math.sin(Date.now() / 60000) * 0.03; // deterministic per minute
 
-    // Apply simulated real-time price fluctuation for all options (except the live Bhubaneswar -> Bengaluru bus options)
-    // to give a real-time dynamic pricing feel
-    options = options.map(opt => {
-      const optObj = opt.toObject ? opt.toObject() : opt;
-      const isLiveRedbus = mode === 'bus' && 
-                           source.trim().toLowerCase() === 'bhubaneswar' && 
-                           destination.trim().toLowerCase() === 'bengaluru';
-      
+    // Convert Mongoose documents to plain objects (flattening Map fields like train fares)
+    let options = rawOptions.map(opt => {
+      const optObj = opt.toObject ? opt.toObject({ flattenMaps: true }) : { ...opt };
+
       if (!isLiveRedbus) {
-        // Vary the price by ±3% depending on search time
-        const variationPercent = (Math.sin(Date.now() / 60000) * 0.03); // deterministic per minute
         optObj.price = Math.round(optObj.price * (1 + variationPercent));
+        if (optObj.details?.fares && typeof optObj.details.fares === 'object') {
+          const adjustedFares = {};
+          for (const [cls, fare] of Object.entries(optObj.details.fares)) {
+            adjustedFares[cls] = Math.round(fare * (1 + variationPercent));
+          }
+          optObj.details.fares = adjustedFares;
+        }
+        if (optObj.mode === 'bus' && optObj.provider === 'RedBus') {
+          optObj.bookingUrl = buildRedbusUrl(optObj.source, optObj.destination, date);
+        }
       }
+      optObj.isLive = isLiveRedbus;
       return optObj;
     });
 
-    // Filter results programmatically/via query
-    if (minPrice) {
+    // Mode-specific train class adjustment before price filters so maxPrice filters the selected class fare
+    if (mode === 'train' && trainClass && trainClass !== 'undefined') {
+      options = options.filter(opt => opt.details?.classOptions?.includes(trainClass));
+      options = options.map(opt => {
+        if (opt.details?.fares && opt.details.fares[trainClass] !== undefined) {
+          return { ...opt, price: opt.details.fares[trainClass] };
+        }
+        return opt;
+      });
+    }
+
+    // Filter results programmatically
+    if (minPrice && !Number.isNaN(Number(minPrice))) {
       options = options.filter(opt => opt.price >= Number(minPrice));
     }
-    if (maxPrice) {
+    if (maxPrice && !Number.isNaN(Number(maxPrice))) {
       options = options.filter(opt => opt.price <= Number(maxPrice));
     }
-    if (rating) {
+    if (rating && !Number.isNaN(Number(rating))) {
       options = options.filter(opt => opt.rating >= Number(rating));
     }
 
     // Provider filter
-    if (provider) {
-      const providerList = provider.split(',').map(p => p.trim().toLowerCase());
-      options = options.filter(opt => providerList.includes(opt.provider.toLowerCase()));
+    if (provider && provider !== 'undefined') {
+      const providerList = provider.split(',').map(p => p.trim().toLowerCase()).filter(Boolean);
+      if (providerList.length > 0) {
+        options = options.filter(opt => providerList.includes(opt.provider.toLowerCase()));
+      }
     }
 
     // Departure time bracket filter
-    if (departureTimeBracket) {
+    if (departureTimeBracket && departureTimeBracket !== 'undefined') {
       options = options.filter(opt => {
         if (opt.departureTime === 'Flexi Time' || opt.departureTime === 'Self-Pickup') return true;
-        const [hours, mins] = opt.departureTime.split(':').map(Number);
-        const timeVal = hours + mins / 60;
+        const parts = opt.departureTime.split(':').map(Number);
+        if (parts.length < 2 || Number.isNaN(parts[0])) return true;
+        const timeVal = parts[0] + (parts[1] || 0) / 60;
 
-        if (departureTimeBracket === 'night' && (timeVal >= 0 && timeVal < 5)) return true;
-        if (departureTimeBracket === 'morning' && (timeVal >= 5 && timeVal < 12)) return true;
-        if (departureTimeBracket === 'afternoon' && (timeVal >= 12 && timeVal < 17)) return true;
-        if (departureTimeBracket === 'evening' && (timeVal >= 17 && timeVal < 24)) return true;
+        if (departureTimeBracket === 'night' && timeVal >= 0 && timeVal < 5) return true;
+        if (departureTimeBracket === 'morning' && timeVal >= 5 && timeVal < 12) return true;
+        if (departureTimeBracket === 'afternoon' && timeVal >= 12 && timeVal < 17) return true;
+        if (departureTimeBracket === 'evening' && timeVal >= 17 && timeVal < 24) return true;
         return false;
       });
     }
 
     // Mode-specific filtering
     if (mode === 'bus') {
-      if (ac !== undefined) {
+      if (ac === 'true' || ac === 'false') {
         const isAc = ac === 'true';
-        options = options.filter(opt => opt.details.ac === isAc);
+        options = options.filter(opt => opt.details?.ac === isAc);
       }
-      if (sleeper !== undefined) {
+      if (sleeper === 'true' || sleeper === 'false') {
         const isSleeper = sleeper === 'true';
-        options = options.filter(opt => opt.details.sleeper === isSleeper);
-      }
-    } else if (mode === 'train') {
-      if (trainClass) {
-        // filter trains that support the class selected
-        options = options.filter(opt => opt.details.classOptions.includes(trainClass));
-        // Modify price to reflect class selection
-        options = options.map(opt => {
-          const optObj = opt.toObject();
-          if (optObj.details.fares && optObj.details.fares[trainClass]) {
-            optObj.price = optObj.details.fares[trainClass];
-          }
-          return optObj;
-        });
+        options = options.filter(opt => opt.details?.sleeper === isSleeper);
       }
     } else if (mode === 'flight') {
-      if (flightStops !== undefined) {
-        options = options.filter(opt => opt.details.stops === Number(flightStops));
+      if (flightStops !== undefined && flightStops !== '' && flightStops !== 'undefined' && !Number.isNaN(Number(flightStops))) {
+        options = options.filter(opt => opt.details?.stops === Number(flightStops));
       }
     } else if (mode === 'cab') {
-      if (vehicleCategory) {
-        options = options.filter(opt => opt.details.vehicleCategory === vehicleCategory);
+      if (vehicleCategory && vehicleCategory !== 'undefined') {
+        options = options.filter(opt => opt.details?.vehicleCategory === vehicleCategory);
       }
     } else if (mode === 'car_rental') {
-      if (transmission) {
-        options = options.filter(opt => opt.details.transmission === transmission);
+      if (transmission && transmission !== 'undefined') {
+        options = options.filter(opt => opt.details?.transmission === transmission);
       }
-      if (seatingCapacity) {
-        options = options.filter(opt => opt.details.seatingCapacity === Number(seatingCapacity));
+      if (seatingCapacity && seatingCapacity !== 'undefined' && !Number.isNaN(Number(seatingCapacity))) {
+        options = options.filter(opt => opt.details?.seatingCapacity === Number(seatingCapacity));
       }
     }
 

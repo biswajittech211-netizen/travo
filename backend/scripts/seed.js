@@ -22,8 +22,8 @@ const providers = [
   // Bus
   { name: 'RedBus', websiteUrl: 'https://www.redbus.in', rating: 4.5, description: 'India\'s leading bus ticket booking platform.' },
   { name: 'AbhiBus', websiteUrl: 'https://www.abhibus.com', rating: 4.2, description: 'Reliable bus ticketing service.' },
-  { name: 'IntrCity SmartBus', websiteUrl: 'https://www.intrcity.com', rating: 4.6, description: 'Premium fleet of smart safe buses.' },
-  { name: 'OSRTC', websiteUrl: 'https://www.osrtc.in', rating: 3.9, description: 'Odisha State Road Transport Corporation.' },
+  { name: 'IntrCity SmartBus', websiteUrl: 'https://www.intrcity.com/', rating: 4.6, description: 'Premium fleet of smart safe buses.' },
+  { name: 'OSRTC', websiteUrl: 'https://osrtc.org/', rating: 3.9, description: 'Odisha State Road Transport Corporation.' },
   // Train
   { name: 'IRCTC', websiteUrl: 'https://www.irctc.co.in', rating: 4.1, description: 'Official railway ticket booking service.' },
   // Flight
@@ -33,7 +33,7 @@ const providers = [
   { name: 'SpiceJet', websiteUrl: 'https://www.spicejet.com', rating: 3.7, description: 'Low cost domestic carrier.' },
   { name: 'Akasa Air', websiteUrl: 'https://www.akasaair.com', rating: 4.2, description: 'New age domestic airline.' },
   // Cab
-  { name: 'Uber', websiteUrl: 'https://www.uber.com/in/en', rating: 4.4, description: 'Global ridesharing provider.' },
+  { name: 'Uber', websiteUrl: 'https://www.uber.com/in/en/', rating: 4.4, description: 'Global ridesharing provider.' },
   { name: 'Ola', websiteUrl: 'https://www.olacabs.com', rating: 4.2, description: 'India\'s popular cab hailing platform.' },
   { name: 'MakeMyTrip Cabs', websiteUrl: 'https://www.makemytrip.com/cabs', rating: 4.3, description: 'Intercity and outstation cabs.' },
   { name: 'Savaari', websiteUrl: 'https://www.savaari.com', rating: 4.5, description: 'Premium outstation cab rental service.' },
@@ -83,7 +83,7 @@ const generateOptions = () => {
         duration: '7h 45m',
         price: 850,
         rating: 4.6,
-        bookingUrl: 'https://www.intrcity.com/search',
+        bookingUrl: 'https://www.intrcity.com/',
         available: true,
         seatsAvailable: 8,
         details: {
@@ -102,7 +102,7 @@ const generateOptions = () => {
         duration: '8h 15m',
         price: 490,
         rating: 3.8,
-        bookingUrl: 'https://www.osrtc.in',
+        bookingUrl: 'https://osrtc.org/',
         available: true,
         seatsAvailable: 24,
         details: {
@@ -229,7 +229,7 @@ const generateOptions = () => {
         duration: '6h 45m',
         price: 6500,
         rating: 4.3,
-        bookingUrl: 'https://www.uber.com/in/en',
+        bookingUrl: 'https://www.uber.com/in/en/',
         available: true,
         seatsAvailable: 6,
         details: {

@@ -1,66 +1,81 @@
-import React, { useState, useEffect } from 'react';
-import { SlidersHorizontal, Shield, Sparkles } from 'lucide-react';
+import React, { useState } from 'react';
+import { SlidersHorizontal, RotateCcw } from 'lucide-react';
 
-const FilterPanel = ({ mode, filters, onChangeFilters, providers = [] }) => {
-  const [maxPrice, setMaxPrice] = useState(filters.maxPrice || 10000);
-  const [rating, setRating] = useState(filters.rating || 0);
+const getBasePriceLimit = (mode) => {
+  if (mode === 'flight') return 15000;
+  if (mode === 'cab') return 10000;
+  if (mode === 'car_rental') return 6000;
+  return 3000;
+};
+
+const FilterPanel = ({ mode, filters, onChangeFilters, providers = [], maxObservedPrice = 0 }) => {
+  const priceLimit = Math.max(getBasePriceLimit(mode), Math.ceil((maxObservedPrice || 0) / 500) * 500);
+
+  const [maxPrice, setMaxPrice] = useState(filters.maxPrice ? Number(filters.maxPrice) : priceLimit);
+  const [rating, setRating] = useState(filters.rating ? Number(filters.rating) : 0);
   const [timeBracket, setTimeBracket] = useState(filters.departureTimeBracket || '');
   const [selectedProviders, setSelectedProviders] = useState(filters.provider ? filters.provider.split(',') : []);
 
-  // Mode-specific states
   const [ac, setAc] = useState(filters.ac || '');
   const [sleeper, setSleeper] = useState(filters.sleeper || '');
   const [trainClass, setTrainClass] = useState(filters.trainClass || '');
-  const [flightStops, setFlightStops] = useState(filters.flightStops !== undefined ? filters.flightStops : '');
+  const [flightStops, setFlightStops] = useState(filters.flightStops !== undefined ? String(filters.flightStops) : '');
   const [cabCategory, setCabCategory] = useState(filters.vehicleCategory || '');
   const [rentalTrans, setRentalTrans] = useState(filters.transmission || '');
-  const [rentalSeats, setRentalSeats] = useState(filters.seatingCapacity || '');
+  const [rentalSeats, setRentalSeats] = useState(filters.seatingCapacity ? String(filters.seatingCapacity) : '');
 
-  // Keep internal states in sync with external updates
-  useEffect(() => {
-    setMaxPrice(filters.maxPrice || 10000);
-    setRating(filters.rating || 0);
+  const [prevSync, setPrevSync] = useState({ mode, priceLimit, filters });
+  if (
+    prevSync.mode !== mode ||
+    prevSync.priceLimit !== priceLimit ||
+    prevSync.filters !== filters
+  ) {
+    setPrevSync({ mode, priceLimit, filters });
+    setMaxPrice(filters.maxPrice ? Number(filters.maxPrice) : priceLimit);
+    setRating(filters.rating ? Number(filters.rating) : 0);
     setTimeBracket(filters.departureTimeBracket || '');
     setSelectedProviders(filters.provider ? filters.provider.split(',') : []);
     setAc(filters.ac || '');
     setSleeper(filters.sleeper || '');
     setTrainClass(filters.trainClass || '');
-    setFlightStops(filters.flightStops !== undefined ? filters.flightStops : '');
+    setFlightStops(filters.flightStops !== undefined ? String(filters.flightStops) : '');
     setCabCategory(filters.vehicleCategory || '');
     setRentalTrans(filters.transmission || '');
-    setRentalSeats(filters.seatingCapacity || '');
-  }, [filters]);
+    setRentalSeats(filters.seatingCapacity ? String(filters.seatingCapacity) : '');
+  }
 
   const handleApply = () => {
-    const updated = {
-      maxPrice,
-      rating: rating > 0 ? rating : undefined,
-      departureTimeBracket: timeBracket || undefined,
-      provider: selectedProviders.length > 0 ? selectedProviders.join(',') : undefined,
-      // Reset mode specific
-      ac: mode === 'bus' && ac !== '' ? ac : undefined,
-      sleeper: mode === 'bus' && sleeper !== '' ? sleeper : undefined,
-      trainClass: mode === 'train' && trainClass !== '' ? trainClass : undefined,
-      flightStops: mode === 'flight' && flightStops !== '' ? flightStops : undefined,
-      vehicleCategory: mode === 'cab' && cabCategory !== '' ? cabCategory : undefined,
-      transmission: mode === 'car_rental' && rentalTrans !== '' ? rentalTrans : undefined,
-      seatingCapacity: mode === 'car_rental' && rentalSeats !== '' ? rentalSeats : undefined
-    };
+    const updated = {};
+    if (maxPrice < priceLimit) updated.maxPrice = maxPrice;
+    if (rating > 0) updated.rating = rating;
+    if (timeBracket) updated.departureTimeBracket = timeBracket;
+    if (selectedProviders.length > 0) updated.provider = selectedProviders.join(',');
+
+    if (mode === 'bus') {
+      if (ac !== '') updated.ac = ac;
+      if (sleeper !== '') updated.sleeper = sleeper;
+    } else if (mode === 'train') {
+      if (trainClass !== '') updated.trainClass = trainClass;
+    } else if (mode === 'flight') {
+      if (flightStops !== '') updated.flightStops = flightStops;
+    } else if (mode === 'cab') {
+      if (cabCategory !== '') updated.vehicleCategory = cabCategory;
+    } else if (mode === 'car_rental') {
+      if (rentalTrans !== '') updated.transmission = rentalTrans;
+      if (rentalSeats !== '') updated.seatingCapacity = rentalSeats;
+    }
+
     onChangeFilters(updated);
   };
 
   const handleProviderToggle = (name) => {
-    let next;
-    if (selectedProviders.includes(name)) {
-      next = selectedProviders.filter(p => p !== name);
-    } else {
-      next = [...selectedProviders, name];
-    }
-    setSelectedProviders(next);
+    setSelectedProviders((prev) =>
+      prev.includes(name) ? prev.filter((p) => p !== name) : [...prev, name]
+    );
   };
 
   const handleClear = () => {
-    setMaxPrice(10000);
+    setMaxPrice(priceLimit);
     setRating(0);
     setTimeBracket('');
     setSelectedProviders([]);
@@ -74,96 +89,150 @@ const FilterPanel = ({ mode, filters, onChangeFilters, providers = [] }) => {
     onChangeFilters({});
   };
 
-  // Get max limit label for price slider based on mode
-  const getPriceLimit = () => {
-    if (mode === 'flight') return 15000;
-    if (mode === 'cab') return 10000;
-    if (mode === 'car_rental') return 6000;
-    return 3000;
-  };
+  const activeCount = Object.keys(filters).length;
+
+  const chipStyle = (isActive, accentColor = 'var(--primary)') => ({
+    flex: 1,
+    padding: '0.45rem 0.55rem',
+    fontSize: '0.78rem',
+    fontWeight: 600,
+    borderRadius: '8px',
+    border: isActive ? `1px solid ${accentColor}` : '1px solid var(--border-glass)',
+    background: isActive ? 'rgba(59, 130, 246, 0.18)' : 'rgba(255, 255, 255, 0.03)',
+    color: isActive ? '#ffffff' : 'var(--text-secondary)',
+    cursor: 'pointer',
+    transition: 'var(--transition-fast)'
+  });
 
   return (
-    <div className="glass" style={{
-      borderRadius: 'var(--radius-md)',
-      border: '1px solid var(--border-glass)',
-      padding: '1.5rem',
-      display: 'flex',
-      flexDirection: 'column',
-      gap: '1.5rem',
-      width: '100%'
-    }}>
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', borderBottom: '1px solid var(--border-glass)', paddingBottom: '0.75rem' }}>
+    <div
+      className="glass"
+      style={{
+        borderRadius: 'var(--radius-md)',
+        border: '1px solid var(--border-glass)',
+        padding: '1.35rem',
+        display: 'flex',
+        flexDirection: 'column',
+        gap: '1.35rem',
+        width: '100%'
+      }}
+    >
+      <div
+        style={{
+          display: 'flex',
+          justifyContent: 'space-between',
+          alignItems: 'center',
+          borderBottom: '1px solid var(--border-glass)',
+          paddingBottom: '0.75rem'
+        }}
+      >
         <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-          <SlidersHorizontal size={18} color="var(--primary)" />
-          <h4 style={{ fontSize: '1.1rem', fontWeight: 700, fontFamily: 'var(--font-heading)' }}>Filters</h4>
+          <SlidersHorizontal size={17} color="var(--primary-bright)" />
+          <h3 style={{ fontSize: '1.05rem', fontWeight: 700, fontFamily: 'var(--font-heading)' }}>Filters</h3>
+          {activeCount > 0 && (
+            <span
+              style={{
+                fontSize: '0.7rem',
+                fontWeight: 700,
+                background: 'var(--primary)',
+                color: '#fff',
+                padding: '0.1rem 0.45rem',
+                borderRadius: '999px'
+              }}
+            >
+              {activeCount}
+            </span>
+          )}
         </div>
-        <button 
+        <button
+          type="button"
           onClick={handleClear}
-          style={{ background: 'none', border: 'none', color: 'var(--accent-rose)', cursor: 'pointer', fontSize: '0.8rem', fontWeight: 600 }}
+          style={{
+            background: 'none',
+            border: 'none',
+            color: 'var(--accent-rose)',
+            cursor: 'pointer',
+            fontSize: '0.78rem',
+            fontWeight: 600,
+            display: 'inline-flex',
+            alignItems: 'center',
+            gap: '0.3rem'
+          }}
         >
-          Clear All
+          <RotateCcw size={12} />
+          <span>Reset</span>
         </button>
       </div>
 
       {/* Price Slider */}
       <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
-        <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.85rem' }}>
-          <span style={{ color: 'var(--text-secondary)' }}>Max Price</span>
-          <span style={{ fontWeight: 700, color: 'var(--accent-emerald)' }}>₹{maxPrice}</span>
+        <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.84rem' }}>
+          <span style={{ color: 'var(--text-secondary)', fontWeight: 600 }}>Max Price</span>
+          <span style={{ fontWeight: 700, color: 'var(--accent-emerald)' }}>
+            {maxPrice >= priceLimit ? `Any (up to ₹${priceLimit.toLocaleString()})` : `₹${maxPrice.toLocaleString()}`}
+          </span>
         </div>
-        <input 
-          type="range" 
-          min={0}
-          max={getPriceLimit()}
-          step={mode === 'flight' || mode === 'cab' ? 200 : 50}
-          value={maxPrice} 
+        <input
+          type="range"
+          min={200}
+          max={priceLimit}
+          step={mode === 'flight' || mode === 'cab' || priceLimit > 5000 ? 200 : 50}
+          value={Math.min(maxPrice, priceLimit)}
           onChange={(e) => setMaxPrice(Number(e.target.value))}
           style={{ width: '100%', cursor: 'pointer', accentColor: 'var(--primary)' }}
         />
-        <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.75rem', color: 'var(--text-muted)' }}>
-          <span>₹0</span>
-          <span>₹{getPriceLimit()}</span>
+        <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.72rem', color: 'var(--text-muted)' }}>
+          <span>₹200</span>
+          <span>₹{priceLimit.toLocaleString()}</span>
         </div>
       </div>
 
       {/* Departure Time Brackets */}
       <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
-        <span style={{ fontSize: '0.85rem', fontWeight: 600, color: 'var(--text-secondary)' }}>Departure Time</span>
-        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.5rem' }}>
+        <span style={{ fontSize: '0.84rem', fontWeight: 600, color: 'var(--text-secondary)' }}>Departure Time</span>
+        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.45rem' }}>
           {[
-            { id: 'morning', label: '🌅 Morning (5am-12pm)' },
-            { id: 'afternoon', label: '☀️ Afternoon (12pm-5pm)' },
-            { id: 'evening', label: '🌆 Evening (5pm-12am)' },
-            { id: 'night', label: '🌌 Night (12am-5am)' }
-          ].map((item) => (
-            <button
-              key={item.id}
-              onClick={() => setTimeBracket(timeBracket === item.id ? '' : item.id)}
-              style={{
-                padding: '0.4rem',
-                fontSize: '0.75rem',
-                borderRadius: '6px',
-                border: '1px solid var(--border-glass)',
-                cursor: 'pointer',
-                background: timeBracket === item.id ? 'var(--primary)' : 'rgba(255,255,255,0.02)',
-                color: timeBracket === item.id ? 'white' : 'var(--text-primary)',
-                transition: 'var(--transition-fast)'
-              }}
-            >
-              {item.label}
-            </button>
-          ))}
+            { id: 'morning', label: 'Morning', sub: '5am–12pm' },
+            { id: 'afternoon', label: 'Afternoon', sub: '12pm–5pm' },
+            { id: 'evening', label: 'Evening', sub: '5pm–12am' },
+            { id: 'night', label: 'Night', sub: '12am–5am' }
+          ].map((item) => {
+            const active = timeBracket === item.id;
+            return (
+              <button
+                key={item.id}
+                type="button"
+                onClick={() => setTimeBracket(active ? '' : item.id)}
+                style={{
+                  padding: '0.45rem 0.5rem',
+                  borderRadius: '8px',
+                  border: active ? '1px solid var(--primary)' : '1px solid var(--border-glass)',
+                  cursor: 'pointer',
+                  background: active ? 'rgba(59, 130, 246, 0.2)' : 'rgba(255,255,255,0.03)',
+                  color: active ? '#ffffff' : 'var(--text-primary)',
+                  transition: 'var(--transition-fast)',
+                  display: 'flex',
+                  flexDirection: 'column',
+                  alignItems: 'flex-start',
+                  gap: '0.1rem'
+                }}
+              >
+                <span style={{ fontSize: '0.76rem', fontWeight: 600 }}>{item.label}</span>
+                <span style={{ fontSize: '0.68rem', color: active ? '#dbeafe' : 'var(--text-muted)' }}>{item.sub}</span>
+              </button>
+            );
+          })}
         </div>
       </div>
 
-      {/* Provider List Checkboxes */}
+      {/* Provider Checkboxes */}
       {providers.length > 0 && (
         <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
-          <span style={{ fontSize: '0.85rem', fontWeight: 600, color: 'var(--text-secondary)' }}>Provider / Airline</span>
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '0.4rem', maxHeight: '150px', overflowY: 'auto', paddingRight: '4px' }}>
-            {providers.map((pName, idx) => (
-              <label key={idx} style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', fontSize: '0.8rem', cursor: 'pointer' }}>
-                <input 
+          <span style={{ fontSize: '0.84rem', fontWeight: 600, color: 'var(--text-secondary)' }}>Operators / Airlines</span>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '0.4rem', maxHeight: '155px', overflowY: 'auto', paddingRight: '4px' }}>
+            {providers.map((pName) => (
+              <label key={pName} style={{ display: 'flex', alignItems: 'center', gap: '0.55rem', fontSize: '0.82rem', cursor: 'pointer', color: 'var(--text-primary)' }}>
+                <input
                   type="checkbox"
                   checked={selectedProviders.includes(pName)}
                   onChange={() => handleProviderToggle(pName)}
@@ -178,23 +247,14 @@ const FilterPanel = ({ mode, filters, onChangeFilters, providers = [] }) => {
 
       {/* Ratings filter */}
       <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
-        <span style={{ fontSize: '0.85rem', fontWeight: 600, color: 'var(--text-secondary)' }}>Minimum Rating</span>
-        <div style={{ display: 'flex', gap: '0.5rem' }}>
+        <span style={{ fontSize: '0.84rem', fontWeight: 600, color: 'var(--text-secondary)' }}>Minimum Rating</span>
+        <div style={{ display: 'flex', gap: '0.45rem' }}>
           {[3.5, 4.0, 4.5].map((val) => (
             <button
               key={val}
+              type="button"
               onClick={() => setRating(rating === val ? 0 : val)}
-              style={{
-                flex: 1,
-                padding: '0.4rem 0.5rem',
-                fontSize: '0.75rem',
-                borderRadius: '6px',
-                border: '1px solid var(--border-glass)',
-                cursor: 'pointer',
-                background: rating === val ? 'var(--secondary)' : 'rgba(255,255,255,0.02)',
-                color: rating === val ? 'white' : 'var(--text-primary)',
-                transition: 'var(--transition-fast)'
-              }}
+              style={chipStyle(rating === val, 'var(--secondary)')}
             >
               ★ {val}+
             </button>
@@ -202,117 +262,59 @@ const FilterPanel = ({ mode, filters, onChangeFilters, providers = [] }) => {
         </div>
       </div>
 
-      {/* MODE SPECIFIC FILTERS */}
-      
-      {/* 1. Bus Filters */}
+      {/* Mode Specific Filters */}
       {mode === 'bus' && (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem', borderTop: '1px solid var(--border-glass)', paddingTop: '1rem' }}>
-          <span style={{ fontSize: '0.85rem', fontWeight: 600, color: 'var(--accent-cyan)' }}>Bus Configurations</span>
-          <div style={{ display: 'flex', gap: '0.5rem' }}>
-            <button
-              onClick={() => setAc(ac === 'true' ? '' : 'true')}
-              style={{
-                flex: 1,
-                padding: '0.4rem',
-                fontSize: '0.75rem',
-                borderRadius: '6px',
-                border: '1px solid var(--border-glass)',
-                background: ac === 'true' ? 'rgba(6, 182, 212, 0.2)' : 'transparent',
-                borderColor: ac === 'true' ? 'var(--accent-cyan)' : 'var(--border-glass)',
-                cursor: 'pointer'
-              }}
-            >
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '0.65rem', borderTop: '1px solid var(--border-glass)', paddingTop: '1rem' }}>
+          <span style={{ fontSize: '0.84rem', fontWeight: 600, color: 'var(--accent-cyan)' }}>Bus Comfort</span>
+          <div style={{ display: 'flex', gap: '0.45rem' }}>
+            <button type="button" onClick={() => setAc(ac === 'true' ? '' : 'true')} style={chipStyle(ac === 'true', 'var(--accent-cyan)')}>
               AC Bus
             </button>
-            <button
-              onClick={() => setAc(ac === 'false' ? '' : 'false')}
-              style={{
-                flex: 1,
-                padding: '0.4rem',
-                fontSize: '0.75rem',
-                borderRadius: '6px',
-                border: '1px solid var(--border-glass)',
-                background: ac === 'false' ? 'rgba(255, 255, 255, 0.05)' : 'transparent',
-                borderColor: ac === 'false' ? 'rgba(255,255,255,0.2)' : 'var(--border-glass)',
-                cursor: 'pointer'
-              }}
-            >
+            <button type="button" onClick={() => setAc(ac === 'false' ? '' : 'false')} style={chipStyle(ac === 'false', 'var(--accent-cyan)')}>
               Non-AC
             </button>
           </div>
-          <div style={{ display: 'flex', gap: '0.5rem' }}>
-            <button
-              onClick={() => setSleeper(sleeper === 'true' ? '' : 'true')}
-              style={{
-                flex: 1,
-                padding: '0.4rem',
-                fontSize: '0.75rem',
-                borderRadius: '6px',
-                border: '1px solid var(--border-glass)',
-                background: sleeper === 'true' ? 'rgba(6, 182, 212, 0.2)' : 'transparent',
-                borderColor: sleeper === 'true' ? 'var(--accent-cyan)' : 'var(--border-glass)',
-                cursor: 'pointer'
-              }}
-            >
+          <div style={{ display: 'flex', gap: '0.45rem' }}>
+            <button type="button" onClick={() => setSleeper(sleeper === 'true' ? '' : 'true')} style={chipStyle(sleeper === 'true', 'var(--accent-cyan)')}>
               Sleeper
             </button>
-            <button
-              onClick={() => setSleeper(sleeper === 'false' ? '' : 'false')}
-              style={{
-                flex: 1,
-                padding: '0.4rem',
-                fontSize: '0.75rem',
-                borderRadius: '6px',
-                border: '1px solid var(--border-glass)',
-                background: sleeper === 'false' ? 'rgba(255, 255, 255, 0.05)' : 'transparent',
-                borderColor: sleeper === 'false' ? 'rgba(255,255,255,0.2)' : 'var(--border-glass)',
-                cursor: 'pointer'
-              }}
-            >
+            <button type="button" onClick={() => setSleeper(sleeper === 'false' ? '' : 'false')} style={chipStyle(sleeper === 'false', 'var(--accent-cyan)')}>
               Seater
             </button>
           </div>
         </div>
       )}
 
-      {/* 2. Train Filters */}
       {mode === 'train' && (
         <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem', borderTop: '1px solid var(--border-glass)', paddingTop: '1rem' }}>
-          <span style={{ fontSize: '0.85rem', fontWeight: 600, color: 'var(--primary)' }}>Train Classes</span>
-          <select 
-            value={trainClass} 
+          <span style={{ fontSize: '0.84rem', fontWeight: 600, color: 'var(--primary-bright)' }}>Train Class</span>
+          <select
+            value={trainClass}
             onChange={(e) => setTrainClass(e.target.value)}
             className="form-input"
-            style={{ padding: '0.5rem', fontSize: '0.8rem' }}
+            style={{ padding: '0.55rem 0.75rem', fontSize: '0.82rem' }}
           >
-            <option value="">All Classes</option>
+            <option value="">All Classes (Default Fare)</option>
             <option value="SL">Sleeper Class (SL)</option>
             <option value="3A">AC 3 Tier (3A)</option>
             <option value="2A">AC 2 Tier (2A)</option>
             <option value="1A">AC 1st Class (1A)</option>
             <option value="CC">AC Chair Car (CC)</option>
+            <option value="EC">Executive Chair Car (EC)</option>
           </select>
         </div>
       )}
 
-      {/* 3. Flight Filters */}
       {mode === 'flight' && (
         <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem', borderTop: '1px solid var(--border-glass)', paddingTop: '1rem' }}>
-          <span style={{ fontSize: '0.85rem', fontWeight: 600, color: 'var(--secondary)' }}>Stops</span>
-          <div style={{ display: 'flex', gap: '0.4rem' }}>
+          <span style={{ fontSize: '0.84rem', fontWeight: 600, color: 'var(--secondary)' }}>Flight Stops</span>
+          <div style={{ display: 'flex', gap: '0.45rem' }}>
             {['0', '1'].map((stops) => (
               <button
                 key={stops}
+                type="button"
                 onClick={() => setFlightStops(flightStops === stops ? '' : stops)}
-                style={{
-                  flex: 1,
-                  padding: '0.4rem',
-                  fontSize: '0.75rem',
-                  borderRadius: '6px',
-                  border: '1px solid var(--border-glass)',
-                  background: flightStops === stops ? 'var(--secondary)' : 'transparent',
-                  cursor: 'pointer'
-                }}
+                style={chipStyle(flightStops === stops, 'var(--secondary)')}
               >
                 {stops === '0' ? 'Non-Stop' : '1 Stop'}
               </button>
@@ -321,15 +323,14 @@ const FilterPanel = ({ mode, filters, onChangeFilters, providers = [] }) => {
         </div>
       )}
 
-      {/* 4. Cab Filters */}
       {mode === 'cab' && (
         <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem', borderTop: '1px solid var(--border-glass)', paddingTop: '1rem' }}>
-          <span style={{ fontSize: '0.85rem', fontWeight: 600, color: 'var(--accent-amber)' }}>Vehicle Type</span>
-          <select 
-            value={cabCategory} 
+          <span style={{ fontSize: '0.84rem', fontWeight: 600, color: 'var(--accent-amber)' }}>Vehicle Type</span>
+          <select
+            value={cabCategory}
             onChange={(e) => setCabCategory(e.target.value)}
             className="form-input"
-            style={{ padding: '0.5rem', fontSize: '0.8rem' }}
+            style={{ padding: '0.55rem 0.75rem', fontSize: '0.82rem' }}
           >
             <option value="">All Categories</option>
             <option value="Economy">Economy (Hatchback)</option>
@@ -340,48 +341,33 @@ const FilterPanel = ({ mode, filters, onChangeFilters, providers = [] }) => {
         </div>
       )}
 
-      {/* 5. Car Rental Filters */}
       {mode === 'car_rental' && (
         <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem', borderTop: '1px solid var(--border-glass)', paddingTop: '1rem' }}>
-          <span style={{ fontSize: '0.85rem', fontWeight: 600, color: 'var(--accent-rose)' }}>Car Preferences</span>
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
+          <span style={{ fontSize: '0.84rem', fontWeight: 600, color: 'var(--accent-rose)' }}>Car Preferences</span>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '0.4rem' }}>
             <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>Transmission</span>
-            <div style={{ display: 'flex', gap: '0.4rem' }}>
+            <div style={{ display: 'flex', gap: '0.45rem' }}>
               {['Manual', 'Automatic'].map((trans) => (
                 <button
                   key={trans}
+                  type="button"
                   onClick={() => setRentalTrans(rentalTrans === trans ? '' : trans)}
-                  style={{
-                    flex: 1,
-                    padding: '0.4rem',
-                    fontSize: '0.75rem',
-                    borderRadius: '6px',
-                    border: '1px solid var(--border-glass)',
-                    background: rentalTrans === trans ? 'var(--accent-rose)' : 'transparent',
-                    cursor: 'pointer'
-                  }}
+                  style={chipStyle(rentalTrans === trans, 'var(--accent-rose)')}
                 >
                   {trans}
                 </button>
               ))}
             </div>
           </div>
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '0.4rem' }}>
             <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>Seating Capacity</span>
-            <div style={{ display: 'flex', gap: '0.4rem' }}>
+            <div style={{ display: 'flex', gap: '0.45rem' }}>
               {['5', '7'].map((seats) => (
                 <button
                   key={seats}
+                  type="button"
                   onClick={() => setRentalSeats(rentalSeats === seats ? '' : seats)}
-                  style={{
-                    flex: 1,
-                    padding: '0.4rem',
-                    fontSize: '0.75rem',
-                    borderRadius: '6px',
-                    border: '1px solid var(--border-glass)',
-                    background: rentalSeats === seats ? 'var(--accent-rose)' : 'transparent',
-                    cursor: 'pointer'
-                  }}
+                  style={chipStyle(rentalSeats === seats, 'var(--accent-rose)')}
                 >
                   {seats} Seats
                 </button>
@@ -391,15 +377,14 @@ const FilterPanel = ({ mode, filters, onChangeFilters, providers = [] }) => {
         </div>
       )}
 
-      {/* Apply Button */}
-      <button 
-        onClick={handleApply} 
+      <button
+        type="button"
+        onClick={handleApply}
         className="btn-premium"
-        style={{ width: '100%', padding: '0.6rem', fontSize: '0.9rem', justifyContent: 'center', marginTop: '0.5rem' }}
+        style={{ width: '100%', padding: '0.7rem', fontSize: '0.9rem', marginTop: '0.25rem' }}
       >
         Apply Filters
       </button>
-
     </div>
   );
 };

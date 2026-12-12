@@ -1,31 +1,31 @@
 import React, { useContext } from 'react';
-import { AuthContext } from '../App';
+import { AuthContext } from '../context/AuthContext';
 import { useNavigate } from 'react-router-dom';
-import { Bus, Train, Plane, Car, Key, Star, Heart, Clock, ArrowRight, ShieldCheck } from 'lucide-react';
+import { Bus, Train, Plane, Car, Key, Star, Heart, Clock, ArrowRight, ShieldCheck, Sparkles, Zap } from 'lucide-react';
 
-const TravelCard = ({ option, onViewDetails }) => {
+const TravelCard = ({ option, onViewDetails, passengers = 1, travelDate = '', isCheapest = false, isFastest = false }) => {
   const { favorites, toggleFavorite } = useContext(AuthContext);
   const navigate = useNavigate();
 
-  const isFavorited = favorites.some(fav => fav._id === option._id);
+  const isFavorited = favorites.some((fav) => fav._id === option._id);
 
   const getModeIcon = () => {
     switch (option.mode) {
-      case 'bus': return <Bus size={18} />;
-      case 'train': return <Train size={18} />;
-      case 'flight': return <Plane size={18} style={{ transform: 'rotate(45deg)' }} />;
-      case 'cab': return <Car size={18} />;
-      case 'car_rental': return <Key size={18} />;
-      default: return <Bus size={18} />;
+      case 'bus': return <Bus size={16} />;
+      case 'train': return <Train size={16} />;
+      case 'flight': return <Plane size={16} style={{ transform: 'rotate(45deg)' }} />;
+      case 'cab': return <Car size={16} />;
+      case 'car_rental': return <Key size={16} />;
+      default: return <Bus size={16} />;
     }
   };
 
   const getModeLabel = () => {
     switch (option.mode) {
-      case 'bus': return 'Bus Service';
-      case 'train': return 'Railway Express';
-      case 'flight': return 'Airlines Flight';
-      case 'cab': return 'Cab Taxi';
+      case 'bus': return 'Bus';
+      case 'train': return 'Train';
+      case 'flight': return 'Flight';
+      case 'cab': return 'Cab';
       case 'car_rental': return 'Car Rental';
       default: return option.mode;
     }
@@ -37,7 +37,6 @@ const TravelCard = ({ option, onViewDetails }) => {
   };
 
   const handleBookClick = () => {
-    // Redirects to ProviderRedirect route with state parameters
     navigate('/redirect', {
       state: {
         providerName: option.provider,
@@ -45,57 +44,137 @@ const TravelCard = ({ option, onViewDetails }) => {
         mode: option.mode,
         price: option.price,
         source: option.source,
-        destination: option.destination
+        destination: option.destination,
+        date: travelDate,
+        passengers
       }
     });
   };
 
+  const details = option.details || {};
+  const showTotalPassengers = passengers > 1 && option.mode !== 'cab' && option.mode !== 'car_rental';
+
   return (
-    <div className="glass-card animate-fade-in-up" style={{
-      display: 'flex',
-      flexDirection: 'column',
-      gap: '1.25rem',
-      padding: '1.5rem',
-      border: '1px solid var(--border-glass)',
-      borderRadius: 'var(--radius-md)'
-    }}>
-      {/* Header: Mode, Provider, Rating, Favorite */}
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
-          <div style={{
-            background: 'rgba(255,255,255,0.05)',
-            border: '1px solid var(--border-glass)',
-            padding: '0.4rem 0.6rem',
-            borderRadius: '20px',
-            fontSize: '0.75rem',
-            fontWeight: 700,
-            display: 'flex',
-            alignItems: 'center',
-            gap: '0.4rem',
-            color: 'var(--text-secondary)'
-          }}>
+    <div
+      className="glass-card animate-fade-in-up"
+      style={{
+        display: 'flex',
+        flexDirection: 'column',
+        gap: '1.15rem',
+        padding: '1.35rem 1.5rem',
+        border: isCheapest ? '1px solid rgba(16, 185, 129, 0.35)' : '1px solid var(--border-glass)',
+        borderRadius: 'var(--radius-md)'
+      }}
+    >
+      {/* Header */}
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.75rem' }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '0.65rem', flexWrap: 'wrap' }}>
+          <div
+            style={{
+              background: 'rgba(255,255,255,0.05)',
+              border: '1px solid var(--border-glass)',
+              padding: '0.32rem 0.65rem',
+              borderRadius: '999px',
+              fontSize: '0.72rem',
+              fontWeight: 700,
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: '0.35rem',
+              color: 'var(--text-secondary)',
+              textTransform: 'uppercase'
+            }}
+          >
             {getModeIcon()}
-            <span style={{ textTransform: 'uppercase' }}>{getModeLabel()}</span>
+            <span>{getModeLabel()}</span>
           </div>
 
-          <span style={{ fontSize: '1rem', fontWeight: 700, color: 'var(--text-primary)' }}>
-            {option.mode === 'train' ? option.details.trainName : option.provider}
+          <span style={{ fontSize: '1.05rem', fontWeight: 700, color: 'var(--text-primary)' }}>
+            {option.mode === 'train' ? details.trainName || option.provider : option.provider}
           </span>
+
+          {isCheapest && (
+            <span
+              style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: '0.25rem',
+                fontSize: '0.7rem',
+                fontWeight: 700,
+                background: 'rgba(16, 185, 129, 0.14)',
+                color: 'var(--accent-emerald)',
+                padding: '0.2rem 0.55rem',
+                borderRadius: '999px',
+                border: '1px solid rgba(16, 185, 129, 0.3)'
+              }}
+            >
+              <Sparkles size={11} /> Best Price
+            </span>
+          )}
+
+          {isFastest && !isCheapest && (
+            <span
+              style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: '0.25rem',
+                fontSize: '0.7rem',
+                fontWeight: 700,
+                background: 'rgba(6, 182, 212, 0.14)',
+                color: 'var(--accent-cyan)',
+                padding: '0.2rem 0.55rem',
+                borderRadius: '999px',
+                border: '1px solid rgba(6, 182, 212, 0.3)'
+              }}
+            >
+              <Zap size={11} /> Fastest
+            </span>
+          )}
+
+          {option.isLive && (
+            <span
+              style={{
+                fontSize: '0.68rem',
+                fontWeight: 700,
+                background: 'rgba(245, 158, 11, 0.14)',
+                color: 'var(--accent-amber)',
+                padding: '0.2rem 0.55rem',
+                borderRadius: '999px',
+                border: '1px solid rgba(245, 158, 11, 0.3)'
+              }}
+            >
+              LIVE FARE
+            </span>
+          )}
         </div>
 
-        <div style={{ display: 'flex', alignItems: 'center', gap: '1rem' }}>
-          {/* Rating */}
-          <div style={{ display: 'flex', alignItems: 'center', gap: '0.2rem', color: 'var(--accent-amber)', fontSize: '0.85rem', fontWeight: 600 }}>
-            <Star size={14} fill="var(--accent-amber)" />
-            <span>{option.rating?.toFixed(1) || '4.0'}</span>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '0.85rem' }}>
+          <div
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              gap: '0.25rem',
+              background: 'rgba(245, 158, 11, 0.12)',
+              color: 'var(--accent-amber)',
+              padding: '0.22rem 0.55rem',
+              borderRadius: '6px',
+              fontSize: '0.8rem',
+              fontWeight: 700
+            }}
+          >
+            <Star size={13} fill="var(--accent-amber)" />
+            <span>{option.rating ? Number(option.rating).toFixed(1) : '4.0'}</span>
           </div>
 
-          {/* Favorite */}
-          <button 
+          <button
+            type="button"
             onClick={handleFavoriteClick}
+            aria-label={isFavorited ? 'Remove from favorites' : 'Save to favorites'}
+            title={isFavorited ? 'Remove from favorites' : 'Save to favorites'}
             style={{
-              background: 'none',
-              border: 'none',
+              background: isFavorited ? 'rgba(244, 63, 94, 0.12)' : 'rgba(255,255,255,0.04)',
+              border: '1px solid var(--border-glass)',
+              borderRadius: '8px',
+              padding: '0.35rem',
               cursor: 'pointer',
               color: isFavorited ? 'var(--accent-rose)' : 'var(--text-muted)',
               transition: 'var(--transition-fast)',
@@ -103,192 +182,198 @@ const TravelCard = ({ option, onViewDetails }) => {
               alignItems: 'center'
             }}
           >
-            <Heart size={20} fill={isFavorited ? 'var(--accent-rose)' : 'transparent'} />
+            <Heart size={18} fill={isFavorited ? 'var(--accent-rose)' : 'transparent'} />
           </button>
         </div>
       </div>
 
-      {/* Main Grid: Details / Route timetable / pricing */}
-      <div style={{
-        display: 'grid',
-        gridTemplateColumns: '2fr 1fr 1.5fr',
-        alignItems: 'center',
-        gap: '1.5rem',
-        padding: '0.5rem 0'
-      }} className="card-grid">
-        
+      {/* Main Grid */}
+      <div className="card-grid">
         {/* Schedule */}
-        <div style={{ display: 'flex', alignItems: 'center', gap: '1.25rem' }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '1rem' }}>
           <div>
-            <h4 style={{ fontSize: '1.2rem', fontWeight: 700, margin: 0 }}>{option.departureTime}</h4>
-            <span style={{ fontSize: '0.8rem', color: 'var(--text-secondary)' }}>{option.source}</span>
+            <div style={{ fontSize: '1.15rem', fontWeight: 700, fontFamily: 'var(--font-heading)' }}>{option.departureTime}</div>
+            <div style={{ fontSize: '0.78rem', color: 'var(--text-secondary)' }}>{option.source}</div>
           </div>
-          
-          <div style={{ flexGrow: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', position: 'relative' }}>
-            <span style={{ fontSize: '0.7rem', color: 'var(--text-muted)', display: 'flex', alignItems: 'center', gap: '0.2rem' }}>
+
+          <div style={{ flexGrow: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', minWidth: '85px' }}>
+            <span style={{ fontSize: '0.72rem', color: 'var(--text-muted)', display: 'flex', alignItems: 'center', gap: '0.25rem' }}>
               <Clock size={12} /> {option.duration}
             </span>
-            <div style={{
-              width: '100%',
-              height: '1px',
-              background: 'linear-gradient(to right, transparent, var(--text-muted), transparent)',
-              margin: '0.3rem 0',
-              position: 'relative'
-            }}>
-              <div style={{
-                position: 'absolute',
-                width: '6px',
-                height: '6px',
-                borderRadius: '50%',
-                background: 'var(--primary)',
-                top: '-2px',
-                right: '15%'
-              }} />
-            </div>
+            <div
+              style={{
+                width: '100%',
+                height: '2px',
+                background: 'linear-gradient(to right, var(--primary), var(--secondary))',
+                opacity: 0.45,
+                margin: '0.35rem 0',
+                position: 'relative',
+                borderRadius: '2px'
+              }}
+            />
             {option.mode === 'flight' && (
-              <span style={{ fontSize: '0.7rem', color: option.details.stops === 0 ? 'var(--accent-emerald)' : 'var(--accent-amber)' }}>
-                {option.details.stops === 0 ? 'Non-stop' : `${option.details.stops} Stop`}
+              <span style={{ fontSize: '0.7rem', fontWeight: 600, color: details.stops === 0 ? 'var(--accent-emerald)' : 'var(--accent-amber)' }}>
+                {details.stops === 0 ? 'Non-stop' : `${details.stops} Stop`}
               </span>
             )}
           </div>
-          
-          <div>
-            <h4 style={{ fontSize: '1.2rem', fontWeight: 700, margin: 0 }}>{option.arrivalTime}</h4>
-            <span style={{ fontSize: '0.8rem', color: 'var(--text-secondary)' }}>{option.destination}</span>
+
+          <div style={{ textAlign: 'right' }}>
+            <div style={{ fontSize: '1.15rem', fontWeight: 700, fontFamily: 'var(--font-heading)' }}>{option.arrivalTime}</div>
+            <div style={{ fontSize: '0.78rem', color: 'var(--text-secondary)' }}>{option.destination}</div>
           </div>
         </div>
 
-        {/* Dynamic Mode-Specific Summary */}
-        <div style={{
-          fontSize: '0.8rem',
-          color: 'var(--text-secondary)',
-          display: 'flex',
-          flexDirection: 'column',
-          justifyContent: 'center',
-          borderLeft: '1px solid rgba(255,255,255,0.05)',
-          paddingLeft: '1.25rem'
-        }} className="card-specific-details">
+        {/* Mode-Specific Summary */}
+        <div className="card-specific-details">
           {option.mode === 'bus' && (
             <>
-              <span style={{ fontWeight: 600 }}>{option.details.busType || 'Volvo Multi-Axle'}</span>
-              <span>{option.details.ac ? 'AC Sleeper' : 'Non-AC Deluxe'}</span>
+              <span style={{ fontWeight: 600, color: 'var(--text-primary)' }}>{details.busType || 'Intercity Coach'}</span>
+              <span>{details.ac ? 'Air Conditioned (AC)' : 'Non-AC'} • {details.sleeper ? 'Sleeper' : 'Seater'}</span>
             </>
           )}
           {option.mode === 'train' && (
             <>
-              <span style={{ fontWeight: 600, color: 'var(--primary)' }}>#{option.details.trainNumber}</span>
-              <span>Classes: {option.details.classOptions?.join(', ')}</span>
+              <span style={{ fontWeight: 600, color: 'var(--primary-bright)' }}>Train #{details.trainNumber}</span>
+              <span>Classes: {details.classOptions?.join(', ') || 'SL, 3A'}</span>
             </>
           )}
           {option.mode === 'flight' && (
             <>
-              <span style={{ fontWeight: 600 }}>{option.details.airline}</span>
-              <span>Cabin Bag: {option.details.baggageCabin || '7 Kgs'}</span>
+              <span style={{ fontWeight: 600, color: 'var(--text-primary)' }}>{details.airline} • {details.flightNumber}</span>
+              <span>Cabin: {details.baggageCabin || '7 Kgs'} • Check-in: {details.baggageCheckin || '15 Kgs'}</span>
             </>
           )}
           {option.mode === 'cab' && (
             <>
-              <span style={{ fontWeight: 600, color: 'var(--accent-amber)' }}>{option.details.vehicleCategory} Class</span>
-              <span>Model: {option.details.carModel}</span>
+              <span style={{ fontWeight: 600, color: 'var(--accent-amber)' }}>{details.vehicleCategory} Class</span>
+              <span>{details.carModel} • {details.includedKm} km incl.</span>
             </>
           )}
           {option.mode === 'car_rental' && (
             <>
-              <span style={{ fontWeight: 600 }}>{option.details.carModel}</span>
-              <span>{option.details.transmission} • {option.details.seatingCapacity} Seats</span>
+              <span style={{ fontWeight: 600, color: 'var(--text-primary)' }}>{details.carModel}</span>
+              <span>{details.transmission} • {details.seatingCapacity} Seats</span>
             </>
           )}
         </div>
 
-        {/* Pricing / Booking actions */}
-        <div style={{
-          display: 'flex',
-          flexDirection: 'column',
-          alignItems: 'flex-end',
-          justifyContent: 'center',
-          gap: '0.25rem',
-          borderLeft: '1px solid rgba(255,255,255,0.05)',
-          paddingLeft: '1.25rem'
-        }} className="card-pricing">
+        {/* Pricing */}
+        <div className="card-pricing">
           <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end' }}>
-            <span style={{ fontSize: '1.5rem', fontWeight: 800, color: 'var(--accent-emerald)', fontFamily: 'var(--font-heading)' }}>
-              ₹{option.price}
+            <span style={{ fontSize: '1.55rem', fontWeight: 800, color: 'var(--accent-emerald)', fontFamily: 'var(--font-heading)', lineHeight: 1.1 }}>
+              ₹{Number(option.price).toLocaleString()}
             </span>
-            <span style={{ fontSize: '0.7rem', color: 'var(--text-muted)' }}>
+            <span style={{ fontSize: '0.72rem', color: 'var(--text-muted)' }}>
               {option.mode === 'car_rental' ? 'per day lease' : option.mode === 'cab' ? 'estimated fare' : 'per passenger'}
             </span>
+            {showTotalPassengers && (
+              <span style={{ fontSize: '0.74rem', color: 'var(--text-secondary)', fontWeight: 600, marginTop: '0.15rem' }}>
+                Total ({passengers}): ₹{(Number(option.price) * passengers).toLocaleString()}
+              </span>
+            )}
           </div>
-          
+
           {option.seatsAvailable > 0 && option.mode !== 'cab' && option.mode !== 'car_rental' && (
-            <span style={{ fontSize: '0.75rem', color: option.seatsAvailable <= 5 ? 'var(--accent-rose)' : 'var(--text-secondary)', fontWeight: 600 }}>
-              {option.seatsAvailable} seats left!
+            <span style={{ fontSize: '0.74rem', color: option.seatsAvailable <= 5 ? 'var(--accent-rose)' : 'var(--text-secondary)', fontWeight: 600 }}>
+              {option.seatsAvailable} seats left
             </span>
           )}
         </div>
-
       </div>
 
-      {/* Footer Details/Book Redirect Buttons */}
-      <div style={{
-        display: 'flex',
-        justifyContent: 'space-between',
-        alignItems: 'center',
-        borderTop: '1px solid rgba(255,255,255,0.05)',
-        paddingTop: '1rem',
-        marginTop: '0.25rem'
-      }} className="card-footer-flex">
-        
+      {/* Footer Actions */}
+      <div className="card-footer-flex">
         <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', fontSize: '0.75rem', color: 'var(--text-muted)' }}>
           <ShieldCheck size={14} color="var(--accent-emerald)" />
-          <span>Fare Compare Verified</span>
+          <span>Verified Operator Redirect</span>
         </div>
 
-        <div style={{ display: 'flex', gap: '0.75rem' }}>
-          <button 
-            onClick={() => onViewDetails(option)} 
+        <div style={{ display: 'flex', gap: '0.65rem' }} className="card-action-btns">
+          <button
+            type="button"
+            onClick={() => onViewDetails(option)}
             className="btn-secondary"
-            style={{ padding: '0.5rem 1rem', fontSize: '0.8rem' }}
+            style={{ padding: '0.5rem 1rem', fontSize: '0.82rem' }}
           >
             View Details
           </button>
-          
-          <button 
-            onClick={handleBookClick} 
+
+          <button
+            type="button"
+            onClick={handleBookClick}
             className="btn-premium"
-            style={{ padding: '0.5rem 1.2rem', fontSize: '0.8rem' }}
+            style={{ padding: '0.5rem 1.15rem', fontSize: '0.82rem' }}
           >
-            <span>Book / Visit Provider</span>
+            <span>Book on {option.provider}</span>
             <ArrowRight size={14} />
           </button>
         </div>
-
       </div>
 
       <style>{`
+        .card-grid {
+          display: grid;
+          grid-template-columns: 2fr 1.25fr 1fr;
+          align-items: center;
+          gap: 1.25rem;
+          padding: 0.25rem 0;
+        }
+        .card-specific-details {
+          font-size: 0.8rem;
+          color: var(--text-secondary);
+          display: flex;
+          flex-direction: column;
+          justify-content: center;
+          gap: 0.2rem;
+          border-left: 1px solid rgba(255,255,255,0.06);
+          padding-left: 1.15rem;
+        }
+        .card-pricing {
+          display: flex;
+          flex-direction: column;
+          align-items: flex-end;
+          justify-content: center;
+          gap: 0.25rem;
+          border-left: 1px solid rgba(255,255,255,0.06);
+          padding-left: 1.15rem;
+        }
+        .card-footer-flex {
+          display: flex;
+          justify-content: space-between;
+          align-items: center;
+          border-top: 1px solid rgba(255,255,255,0.06);
+          padding-top: 0.9rem;
+        }
         @media (max-width: 768px) {
           .card-grid {
-            grid-template-columns: 1fr !important;
-            gap: 1rem !important;
+            grid-template-columns: 1fr;
+            gap: 0.9rem;
           }
           .card-specific-details, .card-pricing {
-            border-left: none !important;
-            padding-left: 0 !important;
-            align-items: flex-start !important;
+            border-left: none;
+            padding-left: 0;
+            align-items: flex-start;
           }
           .card-pricing {
-            flex-direction: row !important;
-            justify-content: space-between !important;
-            align-items: center !important;
-            width: 100% !important;
+            flex-direction: row;
+            justify-content: space-between;
+            align-items: center;
+            width: 100%;
+          }
+          .card-pricing > div {
+            align-items: flex-start !important;
           }
           .card-footer-flex {
             flex-direction: column;
-            gap: 1rem;
-            align-items: flex-start !important;
+            gap: 0.8rem;
+            align-items: stretch;
           }
-          .card-footer-flex div {
+          .card-action-btns {
             width: 100%;
-            justify-content: flex-end;
+          }
+          .card-action-btns button {
+            flex: 1;
           }
         }
       `}</style>
